@@ -1,3 +1,4 @@
+```csharp
   options.FeignClientPipeline.Authorization(proxy =>
                 {
                     return ("global", "asdasd");
@@ -90,3 +91,4 @@
                     Exception exception = e.Exception;
                     //e.ExceptionHandled = true;
                 };
+```
