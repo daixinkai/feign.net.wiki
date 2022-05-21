@@ -1,36 +1,39 @@
 ```csharp
-  options.FeignClientPipeline.Authorization(proxy =>
+                options.FeignClientPipeline.Authorization(proxy =>
                 {
                     return ("global", "asdasd");
                 });
-                options.FeignClientPipeline.Service("serviceId").BuildingRequest += (sender, e) =>
+
+                options.FeignClientPipeline.Service("serviceId").UseBuildingRequest(context =>
                 {
-                    IFallbackFeignClient<object> fallbackFeignClient = e.FeignClient as IFallbackFeignClient<object>;
+                    IFallbackFeignClient<object> fallbackFeignClient = context.FeignClient as IFallbackFeignClient<object>;
                     object fallback = fallbackFeignClient?.Fallback;
-                };
+                    return Task.CompletedTask;
+                });
 
-                options.FeignClientPipeline.SendingRequest += (sender, e) =>
+                options.FeignClientPipeline.UseSendingRequest(context =>
                 {
-                    e.Terminate();  // 终止请求
-                };
+                    context.Terminate();  // 终止请求
+                    return Task.CompletedTask;
+                });
 
-                options.FeignClientPipeline.FallbackRequest += (sender, e) =>
+                options.FeignClientPipeline.UseFallbackRequest(context =>
                 {
                     //服务发生降级时触发
-                    object fallbackService = e.Fallback;
+                    object fallbackService = context.Fallback;
+                    context.Terminate();//终止降级操作
+                    return Task.CompletedTask;
+                });
 
-                    e.Terminate();//终止降级操作
-                };
-
-                options.FeignClientPipeline.Initializing += (sender, e) =>
+                options.FeignClientPipeline.UseInitializing(context =>
                 {
                     //服务初始化时触发
-                };
+                });
 
-                options.FeignClientPipeline.Disposing += (sender, e) =>
+                options.FeignClientPipeline.UseDisposing(context =>
                 {
                     //服务释放时触发
-                };
+                });
 
                 //添加授权
                 options.FeignClientPipeline.Service("yun-platform-service-provider").Authorization(proxy =>
