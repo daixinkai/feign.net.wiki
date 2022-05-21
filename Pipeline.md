@@ -6,7 +6,7 @@
 
                 options.FeignClientPipeline.Service("serviceId").UseBuildingRequest(context =>
                 {
-                    IFallbackFeignClient<object> fallbackFeignClient = context.FeignClient as IFallbackFeignClient<object>;
+                    var fallbackFeignClient = context.FeignClient as IFallbackFeignClient<object>;
                     object fallback = fallbackFeignClient?.Fallback;
                     return Task.CompletedTask;
                 });
@@ -41,57 +41,68 @@
                     return ("service", "asdasd");
                 });
 
-                options.FeignClientPipeline.Service("yun-platform-service-provider").ReceivingResponse += (sender, e) =>
+                options.FeignClientPipeline.UseReceivingResponse(context =>
                 {
+                    //响应数据时触发
+                    return Task.CompletedTask;
+                });
 
-                };
+                options.FeignClientPipeline.UseReceivedResponse(context =>
+                {
+                    //响应数据后触发
+                    return Task.CompletedTask;
+                });
 
                 //成功获取响应时触发,可以自己设置返回的Result
-                options.FeignClientPipeline.ReceivingResponse += (sender, e) =>
+                options.FeignClientPipeline.UseReceivingResponse(async context =>
                 {
                     if (!typeof(QueryResult).IsAssignableFrom(e.ResultType))
                     {
                         return;
                     }
-                    if (e.ResultType == typeof(QueryResult))
+                    if (context.ResultType == typeof(QueryResult))
                     {
-                        e.Result = new QueryResult()
+                        context.Result = new QueryResult()
                         {
-                            StatusCode = e.ResponseMessage.StatusCode
+                            StatusCode = context.ResponseMessage.StatusCode
                         };
                         return;
                     }
 
-                    if (e.ResultType.IsGenericType && e.ResultType.GetGenericTypeDefinition() == typeof(QueryResult<>))
+                    if (context.ResultType.IsGenericType && context.ResultType.GetGenericTypeDefinition() == typeof(QueryResult<>))
                     {
                         QueryResult queryResult;
-                        if (e.ResponseMessage.IsSuccessStatusCode)
+                        if (context.ResponseMessage.IsSuccessStatusCode)
                         {
-                            string json = e.ResponseMessage.Content.ReadAsStringAsync().Result;
+                            string json = await context.ResponseMessage.Content.ReadAsStringAsync();
                             object data = Newtonsoft.Json.JsonConvert.DeserializeObject(json, e.ResultType.GetGenericArguments()[0]);
-                            var constructor = e.ResultType.GetConstructor(new Type[] { typeof(object) });
+                            var constructor = context.ResultType.GetConstructor(new Type[] { typeof(object) });
                             queryResult = (QueryResult)constructor.Invoke(new object[] { data });
                         }
                         else
                         {
-                            queryResult = (QueryResult)e.ResultType.GetConstructor(Type.EmptyTypes).Invoke(new object[0]);
+                            queryResult = (QueryResult)context.ResultType.GetConstructor(Type.EmptyTypes).Invoke(new object[0]);
                         }
                         queryResult.StatusCode = e.ResponseMessage.StatusCode;
-                        e.Result = queryResult;
+                        context.Result = queryResult;
                     }
 
-                };
+                });
 
-                options.FeignClientPipeline.CancelRequest += (sender, e) =>
+                options.FeignClientPipeline.UseCancelRequest(context =>
                 {
                     e.CancellationToken.Register((state) =>
                     {
 
                     }, sender);
-                };
-                options.FeignClientPipeline.ErrorRequest += (sender, e) =>
+                   return Task.CompletedTask;
+                });
+
+                options.FeignClientPipeline.UseErrorRequest(context =>
                 {
                     Exception exception = e.Exception;
                     //e.ExceptionHandled = true;
-                };
+                   return Task.CompletedTask;
+                });
+
 ```
